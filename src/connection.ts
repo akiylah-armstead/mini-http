@@ -16,7 +16,12 @@
 import type { Socket } from "node:net";
 import { RequestParser } from "./parser.js";
 import { Request, Router } from "./router.js";
-import { ResponseWriter, reasonPhrase } from "./response.js";
+import {
+  ResponseWriter,
+  reasonPhrase,
+  encodeChunk,
+  serializeChunkedHead,
+} from "./response.js";
 import {
   HttpParseError,
   type Clock,
@@ -139,6 +144,13 @@ export class Connection {
     if (!keepAlive) this.closeAfterResponse = true;
 
     const omitBody = req.method === "HEAD";
+
+    // Streaming (chunked) response path.
+    if (res.isStreaming && !omitBody) {
+      await this.writeStreamingResponse(res, keepAlive);
+      return;
+    }
+
     let payload: Buffer;
     try {
       payload = res.serialize({ keepAlive, omitBody });
@@ -148,6 +160,41 @@ export class Connection {
       return;
     }
     this.write(payload);
+  }
+
+  /**
+   * Drive a chunked-streaming response: emit the chunked head, then each chunk
+   * the producer queues, then the terminating chunk. Chunks are buffered into a
+   * small queue so a synchronous producer can `write` several times before the
+   * promise settles.
+   */
+  private async writeStreamingResponse(
+    res: ResponseWriter,
+    keepAlive: boolean,
+  ): Promise<void> {
+    const producer = res.producer!;
+    const head = serializeChunkedHead(res.statusCodeValue, res.headerBag, keepAlive);
+    this.write(head);
+
+    let ended = false;
+    const sink = {
+      write: (chunk: Buffer | string): void => {
+        if (ended || this.closed) return;
+        const buf = typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk;
+        if (buf.length === 0) return; // a zero-length chunk would terminate early
+        this.write(encodeChunk(buf));
+      },
+      end: (): void => {
+        ended = true;
+      },
+    };
+
+    try {
+      await producer(sink);
+    } finally {
+      // Always terminate the chunked stream.
+      this.write(encodeChunk(Buffer.alloc(0)));
+    }
   }
 
   private writeServerError(res: ResponseWriter, err: unknown): void {

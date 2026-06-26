@@ -12,6 +12,18 @@
 
 import { Headers } from "./headers.js";
 
+/**
+ * Sink handed to a streaming producer. `write` enqueues a body chunk;
+ * `end` finishes the response. Both are wired by the connection layer.
+ */
+export interface StreamSink {
+  write(chunk: Buffer | string): void;
+  end(): void;
+}
+
+/** A streaming body producer: receives a sink, resolves when done queuing. */
+export type StreamProducer = (sink: StreamSink) => void | Promise<void>;
+
 /** Standard reason phrases for the statuses we emit. */
 export const REASON_PHRASES: Record<number, string> = {
   100: "Continue",
@@ -55,6 +67,7 @@ export class ResponseWriter {
   private readonly headers = new Headers();
   private bodyBuf: Buffer | null = null;
   private sent = false;
+  private streamProducer: StreamProducer | null = null;
 
   /** Set the response status code. Returns `this` for chaining. */
   status(code: number): this {
@@ -113,6 +126,32 @@ export class ResponseWriter {
 
   get hasBody(): boolean {
     return this.bodyBuf !== null;
+  }
+
+  /**
+   * Switch this response into chunked-streaming mode. The `producer` is invoked
+   * by the connection with a {@link StreamSink}; each `write` is emitted as a
+   * `Transfer-Encoding: chunked` chunk and `end` writes the terminating chunk.
+   * Mutually exclusive with `body()`/`json()`/`text()`.
+   */
+  stream(producer: StreamProducer): this {
+    this.streamProducer = producer;
+    return this;
+  }
+
+  /** Whether the handler requested streaming output. */
+  get isStreaming(): boolean {
+    return this.streamProducer !== null;
+  }
+
+  /** The registered producer (connection-internal use). */
+  get producer(): StreamProducer | null {
+    return this.streamProducer;
+  }
+
+  /** Read-only access to the accumulated headers (connection-internal use). */
+  get headerBag(): Headers {
+    return this.headers;
   }
 
   /**

@@ -21,8 +21,10 @@ tokens, and pipelined requests on a single connection.
     (including chunk extensions and trailer fields);
   - request **pipelining** — leftover bytes after one request feed the next.
 - **Response writer** (`src/response.ts`) — status line, multi-value headers,
-  `Content-Length` framing, chunk encoding helpers, automatic `Date` and
-  `Connection` headers, and bodyless-status handling (204/304/HEAD).
+  `Content-Length` framing, automatic `Date` and `Connection` headers, and
+  bodyless-status handling (204/304/HEAD). Handlers can also stream a body via
+  `res.stream(sink => …)`, which the connection emits as
+  `Transfer-Encoding: chunked`.
 - **Persistent connections** (`src/connection.ts`) — HTTP/1.1 keep-alive by
   default, `Connection: close` handling, in-order request processing, and a
   configurable **idle timeout** driven by an **injectable clock** (testable
@@ -109,6 +111,15 @@ router.post("/echo", (req, res) => {
 
 router.get("/static/*path", (req, res) => {
   res.text(`you asked for ${req.params.path}`);
+});
+
+// Stream a chunked response:
+router.get("/feed", (_req, res) => {
+  res.setHeader("content-type", "text/plain; charset=utf-8");
+  res.stream(async (sink) => {
+    for (let i = 0; i < 3; i++) sink.write(`tick ${i}\n`);
+    sink.end();
+  });
 });
 
 const server = new HttpServer(router, { idleTimeoutMs: 30_000 });

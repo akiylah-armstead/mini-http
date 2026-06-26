@@ -29,6 +29,7 @@ export type {
   MatchResult,
 } from "./router.js";
 export { ResponseWriter, reasonPhrase, encodeChunk } from "./response.js";
+export type { StreamSink, StreamProducer } from "./response.js";
 export { Headers } from "./headers.js";
 export { RequestParser, isToken } from "./parser.js";
 export {

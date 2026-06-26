@@ -28,6 +28,16 @@ beforeAll(async () => {
     throw new Error("kaboom");
   });
   router.get("/big-header-check", (_req, res) => res.text("ok"));
+  router.get("/stream", (_req, res) => {
+    res.setHeader("content-type", "text/plain; charset=utf-8");
+    res.stream(async (sink) => {
+      for (const part of ["alpha-", "beta-", "gamma"]) {
+        sink.write(part);
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      sink.end();
+    });
+  });
 
   server = new HttpServer(router, { idleTimeoutMs: 500 });
   const addr = await server.listen(0);
@@ -118,6 +128,25 @@ describe("request bodies", () => {
       duplex: "half",
     });
     expect(await res.json()).toEqual({ body: "chunk-data", len: 10 });
+  });
+});
+
+describe("chunked streaming response", () => {
+  it("streams a body via Transfer-Encoding: chunked", async () => {
+    const res = await fetch(`${base}/stream`);
+    expect(res.status).toBe(200);
+    // Node's fetch transparently de-chunks; assert the reassembled body.
+    expect(await res.text()).toBe("alpha-beta-gamma");
+  });
+
+  it("emits chunked framing on the wire", async () => {
+    const addr = server.address;
+    const raw = await rawRequest(
+      addr.port,
+      "GET /stream HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n",
+    );
+    expect(raw.toLowerCase()).toContain("transfer-encoding: chunked");
+    expect(raw).toContain("0\r\n\r\n"); // terminating chunk
   });
 });
 
