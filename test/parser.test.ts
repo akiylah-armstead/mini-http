@@ -167,6 +167,26 @@ describe("content-length body", () => {
     }
   });
 
+  it("optionally requires a length on body methods (411)", () => {
+    try {
+      parseAll(
+        makeParser({ requireLengthForBodyMethods: true }),
+        "POST /x HTTP/1.1\r\nHost: y\r\n\r\n",
+      );
+      expect.unreachable();
+    } catch (e) {
+      expect((e as HttpParseError).statusCode).toBe(411);
+    }
+  });
+
+  it("still allows bodyless GET when length is required", () => {
+    const [r] = parseAll(
+      makeParser({ requireLengthForBodyMethods: true }),
+      "GET / HTTP/1.1\r\nHost: y\r\n\r\n",
+    );
+    expect(r!.method).toBe("GET");
+  });
+
   it("handles a body split across reads", () => {
     const parser = makeParser();
     parser.push(Buffer.from("POST / HTTP/1.1\r\nContent-Length: 11\r\n\r\nhel"));

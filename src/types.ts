@@ -117,6 +117,13 @@ export interface ServerLimits {
   maxHeaderCount: number;
   /** Max decoded body size. */
   maxBodyBytes: number;
+  /**
+   * When true, a request whose method typically carries a body (POST/PUT/PATCH)
+   * but supplies neither `Content-Length` nor `Transfer-Encoding` is rejected
+   * with `411 Length Required` (RFC 9110 §15.5.12). Off by default so simple
+   * bodyless POSTs still work.
+   */
+  requireLengthForBodyMethods: boolean;
 }
 
 export const DEFAULT_LIMITS: ServerLimits = {
@@ -124,6 +131,7 @@ export const DEFAULT_LIMITS: ServerLimits = {
   maxHeaderBytes: 16 * 1024,
   maxHeaderCount: 100,
   maxBodyBytes: 8 * 1024 * 1024,
+  requireLengthForBodyMethods: false,
 };
 
 /**

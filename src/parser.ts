@@ -391,7 +391,19 @@ export class RequestParser {
       return;
     }
 
-    // No framing headers: request has no body (length 0).
+    // No framing headers present.
+    if (
+      this.limits.requireLengthForBodyMethods &&
+      BODY_METHODS.has(cur.line.method)
+    ) {
+      // RFC 9110 §15.5.12: a server may demand a declared length for requests
+      // that are expected to carry content.
+      throw new HttpParseError(
+        "length-required",
+        `${cur.line.method} requires Content-Length or Transfer-Encoding`,
+      );
+    }
+    // Otherwise the request has no body (length 0).
     this.phase = Phase.Done;
   }
 
@@ -523,6 +535,9 @@ export class RequestParser {
 }
 
 // ---- helpers -------------------------------------------------------------
+
+/** Methods that conventionally carry a request body. */
+const BODY_METHODS = new Set<string>(["POST", "PUT", "PATCH"]);
 
 /** RFC 9110 token: 1*tchar. */
 const TCHAR = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
