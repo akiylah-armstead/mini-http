@@ -199,6 +199,18 @@ describe("keep-alive", () => {
   });
 });
 
+describe("pipelining with a trailing malformed request", () => {
+  it("serves the first request then 400s and closes on the malformed second", async () => {
+    const addr = server.address;
+    const payload =
+      "GET /hello/first HTTP/1.1\r\nHost: x\r\n\r\n" + // valid
+      "GET /broken\r\n\r\n"; // malformed request line
+    const raw = await rawRequest(addr.port, payload);
+    expect(raw).toContain('{"hello":"first"}'); // first served
+    expect(raw).toContain("HTTP/1.1 400"); // second rejected
+  });
+});
+
 describe("error responses on the wire", () => {
   it("400 on a malformed request line", async () => {
     const addr = server.address;
