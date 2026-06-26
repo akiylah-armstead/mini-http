@@ -138,10 +138,7 @@ export class HttpServer {
       conn.requestClose();
     }
 
-    await Promise.race([
-      this.waitForDrain(),
-      delay(this.shutdownGraceMs, this.clock),
-    ]);
+    await Promise.race([this.waitForDrain(), delay(this.shutdownGraceMs)]);
 
     // Force-close any remaining connections.
     for (const conn of this.connections) {
@@ -152,15 +149,18 @@ export class HttpServer {
   }
 
   private async waitForDrain(): Promise<void> {
+    // Shutdown bookkeeping uses the real timer intentionally: the injectable
+    // clock governs idle-timeout semantics, not the drain loop, so a faked
+    // clock in tests must not stall graceful close.
     while (this.connections.size > 0) {
-      await delay(10, this.clock);
+      await delay(10);
     }
   }
 }
 
-function delay(ms: number, clock: Clock): Promise<void> {
+function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    clock.setTimer(() => resolve(), ms);
+    setTimeout(resolve, ms).unref?.();
   });
 }
 
