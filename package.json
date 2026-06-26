@@ -3,6 +3,19 @@
   "version": "1.0.0",
   "description": "An HTTP/1.1 server built from scratch on top of raw TCP sockets (Node's net module).",
   "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=22"
   },
