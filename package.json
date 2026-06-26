@@ -1,0 +1,33 @@
+{
+  "name": "mini-http",
+  "version": "1.0.0",
+  "description": "An HTTP/1.1 server built from scratch on top of raw TCP sockets (Node's net module).",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "example": "node --experimental-strip-types src/example.ts"
+  },
+  "keywords": [
+    "http",
+    "http1.1",
+    "tcp",
+    "server",
+    "parser",
+    "from-scratch",
+    "rfc9112"
+  ],
+  "author": "patrick-Karungari",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}
